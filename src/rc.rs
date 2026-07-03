@@ -371,3 +371,28 @@ fn rc_test() {
     let data = [D, D, D];
     let _rs = RcSliceA::new_in(&data, Local::new());
 }
+
+#[cfg(feature = "serde")]
+impl<T, A> serde::Serialize for RcA<T, A>
+where
+    T: serde::Serialize,
+    A: Allocator,
+{
+    #[inline(always)]
+    fn serialize<S: serde::ser::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        (**self).serialize(serializer)
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de, T, A:Allocator + Default> serde::Deserialize<'de> for RcA<T, A>
+where
+    T: serde::Deserialize<'de>,
+    A: Allocator + Default,
+{
+    #[inline(always)]
+    fn deserialize<D: serde::de::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = T::deserialize(deserializer)?;
+        Ok(RcA::new(value))
+    }
+}
