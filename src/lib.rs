@@ -5,7 +5,11 @@
 // #![cfg_attr(feature = "dynbox", feature (const_trait_impl))]
 
 //! Crate with parts of Rust std library ( different implementations, features not yet stabilised etc ),
-//! in particular [`Box`], [`Vec`], [`Rc`], [`String`] and [collections]::{ [`BTreeMap`](collections::BTreeMap), [`BTreeSet`](collections::BTreeSet), [`HashMap`](collections::HashMap), [`HashSet`](collections::HashMap) }.
+//! in particular [`Box`], [`Vec`], [`Rc`], [`String`] and [collections]::{ 
+//! [`BTreeMap`](collections::BTreeMap), 
+//! [`BTreeSet`](collections::BTreeSet), 
+//! [`HashMap`](collections::HashMap), 
+//! [`HashSet`](collections::HashSet) }.
 //!
 //! Box, Rc and String do not have all std methods/traits implemented.
 //!
@@ -18,7 +22,7 @@
 //!# Features
 //!
 //! This crate supports the following cargo features:
-//! - `serde` : enables serialisation of [`Vec`], [`String`], [`BTreeMap`](collections::BTreeMap) and [`BTreeSet`](collections::BTreeSet) via serde crate.
+//! - `serde` : enables serialisation of [`Box`], [`Vec`], [`Rc`], [`String`], [`BTreeMap`](collections::BTreeMap) and [`BTreeSet`](collections::BTreeSet) via serde crate.
 //! - `unsafe-optim` : Enable unsafe optimisations in release mode.
 //! - `dynbox` : enables Boxing of dyn values, requires nightly toolchain. An alternative is to use the [unsize_box] macro.
 //! - `log-alloc` : prints details of thread-local allocation when thread terminates.
