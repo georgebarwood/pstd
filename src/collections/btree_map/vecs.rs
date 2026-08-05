@@ -1,6 +1,5 @@
 use std::{
     alloc::Layout,
-    borrow::Borrow,
     cmp::Ordering,
     fmt,
     fmt::Debug,
@@ -11,7 +10,7 @@ use std::{
     ptr::NonNull,
 };
 
-use crate::collections::btree_map::Tuning;
+use crate::collections::btree_map::{Comparable,Tuning};
 
 /// In debug mode or feature unsafe-optim not enabled, same as assert! otherwise unsafe unreachable hint.
 #[cfg(any(debug_assertions, not(feature = "unsafe-optim")))]
@@ -506,8 +505,8 @@ impl<K, V> PairVec<K, V> {
     #[inline]
     pub fn search<Q>(&self, key: &Q) -> Result<usize, usize>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         self.search_to(self.len as usize, key)
     }
@@ -516,18 +515,18 @@ impl<K, V> PairVec<K, V> {
     #[inline]
     pub fn search_to<Q>(&self, mut j: usize, key: &Q) -> Result<usize, usize>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         unsafe {
             let mut i = 0;
             let p = self.p.as_ptr().cast::<K>();
             while i != j {
                 let m = (i + j) >> 1;
-                match (*p.add(m)).borrow().cmp(key) {
+                match key.compare(&*p.add(m)) {
                     Ordering::Equal => return Ok(m),
-                    Ordering::Less => i = m + 1,
-                    Ordering::Greater => j = m,
+                    Ordering::Greater => i = m + 1,
+                    Ordering::Less => j = m,
                 }
             }
             Err(i)
@@ -693,11 +692,11 @@ impl<K, V> PairVec<K, V> {
     }
 
     /// Get the starting and end positions for the specified range.
-    pub fn get_xy<T, R>(&self, range: &R) -> (usize, usize)
+    pub fn get_xy<Q, R>(&self, range: &R) -> (usize, usize)
     where
-        T: Ord + ?Sized,
-        K: Borrow<T> + Ord,
-        R: RangeBounds<T>,
+        Q: Comparable<K> + ?Sized,
+        K: Ord,
+        R: RangeBounds<Q>,
     {
         let y = self.get_upper(range.end_bound());
         let x = match range.start_bound() {
@@ -711,8 +710,8 @@ impl<K, V> PairVec<K, V> {
     /// Get the starting point for the specified bound.
     pub fn get_lower<Q>(&self, bound: Bound<&Q>) -> usize
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         match bound {
             Bound::Unbounded => 0,
@@ -724,8 +723,8 @@ impl<K, V> PairVec<K, V> {
     /// Get the end point for the specified bound.
     pub fn get_upper<Q>(&self, bound: Bound<&Q>) -> usize
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         match bound {
             Bound::Unbounded => self.len(),

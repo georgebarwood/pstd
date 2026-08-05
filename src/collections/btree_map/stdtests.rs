@@ -7,7 +7,7 @@ https://github.com/rust-lang/rust/blob/master/library/alloc/src/collections/btre
 // use crate::collections::btree_map::*;
 
 use super::{
-    BTreeMap, Borrow, Bound, Entry::*, IntoIter, IntoKeys, IntoValues, Ordering, RangeBounds,
+    BTreeMap, Borrow, Bound, Entry::*, IntoIter, IntoKeys, IntoValues, Ordering, RangeBounds, Comparable,
 };
 
 use std::{
@@ -1456,3 +1456,4 @@ fn cursor_peek_prev_agrees_with_cursor_mut() {
     let prev = cursor.peek_prev();
     assert!(matches!(prev, Some((&3, _))));
 }
+
