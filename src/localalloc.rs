@@ -76,6 +76,7 @@ thread_local! {
 /// This means there is no minimum allocation internally.
 /// Allocations larger than [`MAX_SIZE`] bytes, or having more than [`MAX_ALIGN`] alignment, are routed to [`System`].
 #[derive(Default, Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Temp {
     pd: PhantomData<NonNull<()>>, // To make Temp !Send and !Sync
 }
@@ -101,6 +102,7 @@ unsafe impl Allocator for Temp {
 /// Local has an array of free lists, one for each size class [`MIN_SIZE`]..[`MAX_SIZE`].
 /// Allocations larger than [`MAX_SIZE`] bytes, or having more than [`MIN_SIZE`] alignment, are routed to [`System`].
 #[derive(Default, Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Local {
     pd: PhantomData<NonNull<()>>, // To make Local !Send and !Sync
 }
@@ -128,6 +130,7 @@ static PA: Mutex<Option<ChainAllocator>> = Mutex::new(None);
 /// Perm is similar to [Local], except there is a single instance per process. It implements both [`Allocator`] and [`GlobalAlloc`]
 /// so can be used to set a Global Allocator using the `#[global_allocator]` attribute.
 #[derive(Default, Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Perm;
 
 impl Perm {
@@ -223,6 +226,7 @@ static GTA: Mutex<Option<ChainAllocator>> = Mutex::new(None);
 
 /// GTemp is for non-thread-local allocations that do not persist permanently.
 #[derive(Default, Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct GTemp;
 
 impl GTemp {

@@ -78,6 +78,20 @@ impl<T, A: Allocator> RcA<T, A> {
             }
         }
     }
+
+    /// Returns a mutable reference to the contained value, cloning it if necessary.
+    pub fn make_mut(rc: &mut Self) -> &mut T where T: Clone, A:Default
+    {
+       unsafe {
+            let p = rc.nn.as_ptr();
+            if (*p).cc == 0 {
+                return &mut (*p).v;
+            }
+            *rc = Self::new( (*p).v.clone() );
+            let p = rc.nn.as_ptr();
+            &mut (*p).v
+        }
+    }
 }
 
 impl<T, A: Allocator> Clone for RcA<T, A> {
