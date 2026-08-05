@@ -6,9 +6,9 @@ https://github.com/rust-lang/rust/blob/master/library/alloc/src/collections/btre
 
 // use crate::collections::btree_map::*;
 
-use super::{
-    BTreeMap, Borrow, Bound, Entry::*, IntoIter, IntoKeys, IntoValues, Ordering, RangeBounds, Comparable,
-};
+use std::borrow::Borrow;
+
+use super::{BTreeMap, Bound, Entry::*, IntoIter, IntoKeys, IntoValues, Ordering, RangeBounds};
 
 use std::{
     // assert_matches,
@@ -87,7 +87,7 @@ fn test_basic_small() {
     assert_eq!(map.last_key_value(), None);
     assert_eq!(map.keys().count(), 0);
     assert_eq!(map.values().count(), 0);
-    assert_eq!(map.range(..).next(), None);
+    assert_eq!(map.range::<i32, std::ops::RangeFull>(..).next(), None);
     assert_eq!(map.range(..1).next(), None);
     assert_eq!(map.range(1..).next(), None);
     assert_eq!(map.range(1..=1).next(), None);
@@ -151,7 +151,7 @@ fn test_basic_small() {
     assert_eq!(map.last_key_value(), None);
     assert_eq!(map.keys().count(), 0);
     assert_eq!(map.values().count(), 0);
-    assert_eq!(map.range(..).next(), None);
+    assert_eq!(map.range::<i32, std::ops::RangeFull>(..).next(), None);
     assert_eq!(map.range(..1).next(), None);
     assert_eq!(map.range(1..).next(), None);
     assert_eq!(map.range(1..=1).next(), None);
@@ -285,10 +285,10 @@ fn test_iter_min_max() {
     assert_eq!(a.iter().max(), None);
     assert_eq!(a.iter_mut().min(), None);
     assert_eq!(a.iter_mut().max(), None);
-    assert_eq!(a.range(..).min(), None);
-    assert_eq!(a.range(..).max(), None);
-    assert_eq!(a.range_mut(..).min(), None);
-    assert_eq!(a.range_mut(..).max(), None);
+    assert_eq!(a.range::<i32, std::ops::RangeFull>(..).min(), None);
+    assert_eq!(a.range::<i32, std::ops::RangeFull>(..).max(), None);
+    assert_eq!(a.range_mut::<i32, std::ops::RangeFull>(..).min(), None);
+    assert_eq!(a.range_mut::<i32, std::ops::RangeFull>(..).max(), None);
     assert_eq!(a.keys().min(), None);
     assert_eq!(a.keys().max(), None);
     assert_eq!(a.values().min(), None);
@@ -301,10 +301,22 @@ fn test_iter_min_max() {
     assert_eq!(a.iter().max(), Some((&2, &24)));
     assert_eq!(a.iter_mut().min(), Some((&1, &mut 42)));
     assert_eq!(a.iter_mut().max(), Some((&2, &mut 24)));
-    assert_eq!(a.range(..).min(), Some((&1, &42)));
-    assert_eq!(a.range(..).max(), Some((&2, &24)));
-    assert_eq!(a.range_mut(..).min(), Some((&1, &mut 42)));
-    assert_eq!(a.range_mut(..).max(), Some((&2, &mut 24)));
+    assert_eq!(
+        a.range::<i32, std::ops::RangeFull>(..).min(),
+        Some((&1, &42))
+    );
+    assert_eq!(
+        a.range::<i32, std::ops::RangeFull>(..).max(),
+        Some((&2, &24))
+    );
+    assert_eq!(
+        a.range_mut::<i32, std::ops::RangeFull>(..).min(),
+        Some((&1, &mut 42))
+    );
+    assert_eq!(
+        a.range_mut::<i32, std::ops::RangeFull>(..).max(),
+        Some((&2, &mut 24))
+    );
     assert_eq!(a.keys().min(), Some(&1));
     assert_eq!(a.keys().max(), Some(&2));
     assert_eq!(a.values().min(), Some(&24));
@@ -597,7 +609,7 @@ fn test_range() {
     for i in (0..size).step_by(step) {
         for j in (i..size).step_by(step) {
             let mut kvs = map
-                .range((Included(&i), Included(&j)))
+                .range::<i32, _>((Included(&i), Included(&j)))
                 .map(|(&k, &v)| (k, v));
             let mut pairs = (i..=j).map(|i| (i, i));
 
@@ -620,7 +632,7 @@ fn test_range_mut() {
     for i in (0..size).step_by(step) {
         for j in (i..size).step_by(step) {
             let mut kvs = map
-                .range_mut((Included(&i), Included(&j)))
+                .range_mut::<i32, _>((Included(&i), Included(&j)))
                 .map(|(&k, &mut v)| (k, v));
             let mut pairs = (i..=j).map(|i| (i, i));
 
@@ -642,7 +654,7 @@ fn test_range_panic_1() {
     map.insert(5, "b");
     map.insert(8, "c");
 
-    let _invalid_range = map.range((Included(&8), Included(&3)));
+    let _invalid_range = map.range::<i32, _>((Included(&8), Included(&3)));
 }
 
 #[should_panic(expected = "range start and end are equal and excluded")]
@@ -653,7 +665,7 @@ fn test_range_panic_2() {
     map.insert(5, "b");
     map.insert(8, "c");
 
-    let _invalid_range = map.range((Excluded(&5), Excluded(&5)));
+    let _invalid_range = map.range::<i32, _>((Excluded(&5), Excluded(&5)));
 }
 
 #[should_panic(expected = "range start and end are equal and excluded")]
@@ -664,7 +676,7 @@ fn test_range_panic_3() {
     map.insert(5, ());
     map.insert(8, ());
 
-    let _invalid_range = map.range((Excluded(&5), Excluded(&5)));
+    let _invalid_range = map.range::<i32, _>((Excluded(&5), Excluded(&5)));
 }
 
 #[test]
@@ -1291,7 +1303,7 @@ fn from_array() {
 fn test_cursor() {
     let map = BTreeMap::from([(1, 'a'), (2, 'b'), (3, 'c')]);
 
-    let mut cur = map.lower_bound(Bound::Unbounded);
+    let mut cur = map.lower_bound::<i32>(Bound::Unbounded);
     assert_eq!(cur.peek_next(), Some((&1, &'a')));
     assert_eq!(cur.peek_prev(), None);
     assert_eq!(cur.prev(), None);
@@ -1456,4 +1468,3 @@ fn cursor_peek_prev_agrees_with_cursor_mut() {
     let prev = cursor.peek_prev();
     assert!(matches!(prev, Some((&3, _))));
 }
-

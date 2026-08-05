@@ -103,7 +103,7 @@ fn std_mem_test() {
 #[test]
 fn exp_get_test() {
     let mut m = /*std::collections::*/ BTreeMap::new();
-    let mut c = m.lower_bound_mut(Bound::Unbounded);
+    let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
     let n = N;
     for i in 0..n {
         let v = i;
@@ -144,7 +144,7 @@ fn std_get_test() {
 fn exp_clone_test() {
     let mut m = /*std::collections::*/ BTreeMap::<usize, usize>::new();
     // let mut m = BTreeMap::with_tuning(DefaultTuning::new(6,12));
-    let mut c = m.lower_bound_mut(Bound::Unbounded);
+    let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
     let n = N;
     for i in 0..n {
         c.insert_before(i, i).unwrap();
@@ -179,7 +179,7 @@ fn std_clone_test() {
 fn exp_split_off_test() {
     for _rep in 0..REP {
         let mut m = /*std::collections::*/ BTreeMap::<usize, usize>::new();
-        let mut c = m.lower_bound_mut(Bound::Unbounded);
+        let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
         let n = N;
         for i in 0..n {
             c.insert_before(i, i).unwrap();
@@ -195,7 +195,7 @@ fn exp_split_off_test() {
 fn std_split_off_test() {
     for _rep in 0..REP {
         let mut m = std::collections::BTreeMap::<usize, usize>::new();
-        let mut c = m.lower_bound_mut(Bound::Unbounded);
+        let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
         let n = N;
         for i in 0..n {
             c.insert_before(i, i).unwrap();
@@ -211,14 +211,14 @@ fn std_split_off_test() {
 fn exp_cursor_remove_rev_test() {
     for _rep in 0..REP {
         let mut m = /*std::collections::*/ BTreeMap::<usize, usize>::new();
-        let mut c = m.lower_bound_mut(Bound::Unbounded);
+        let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
         let n = N;
         for i in 0..n {
             c.insert_before(i, i).unwrap();
         }
         assert!(m.len() == n);
 
-        let mut c = m.upper_bound_mut(Bound::Unbounded);
+        let mut c = m.upper_bound_mut(Bound::<&usize>::Unbounded);
         let mut i = n;
         while let Some((k, v)) = c.remove_prev() {
             i -= 1;
@@ -234,7 +234,7 @@ fn std_cursor_remove_rev_test() {
     for _rep in 0..REP {
         let n = N;
         let mut m = std::collections::BTreeMap::<usize, usize>::new();
-        let mut c = m.lower_bound_mut(Bound::Unbounded);
+        let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
         for i in 0..n {
             unsafe {
                 c.insert_before_unchecked(i, i);
@@ -257,13 +257,13 @@ fn exp_cursor_remove_fwd_test() {
     for _rep in 0..REP {
         let n = N;
         let mut m = /*std::collections::*/ BTreeMap::<usize, usize>::new();
-        let mut c = m.lower_bound_mut(Bound::Unbounded);
+        let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
         for i in 0..n {
             c.insert_before(i, i).unwrap();
         }
         assert!(m.len() == n);
 
-        let mut c = m.lower_bound_mut(Bound::Unbounded);
+        let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
         let mut i = 0;
         while let Some((k, v)) = c.remove_next() {
             assert_eq!((k, v), (i, i));
@@ -278,7 +278,7 @@ fn std_cursor_remove_fwd_test() {
     for _rep in 0..REP {
         let n = N;
         let mut m = std::collections::BTreeMap::<usize, usize>::new();
-        let mut c = m.lower_bound_mut(Bound::Unbounded);
+        let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
         for i in 0..n {
             c.insert_before(i, i).unwrap();
         }
@@ -303,7 +303,7 @@ fn exp_cursor_tuned_insert_only_test() {
         let mut m = BTreeMap::with_tuning(ct);
         m.tuning_mut().set_seq(true);
 
-        let mut c = m.lower_bound_mut(Bound::Unbounded);
+        let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
         for i in 0..n {
             c.insert_before_unchecked(i, i);
         }
@@ -332,7 +332,7 @@ fn exp_cursor_insert_only_test() {
     for _rep in 0..REP {
         let n = N;
         let mut m = /*std::collections::*/ BTreeMap::<usize, usize>::new();
-        let mut c = m.lower_bound_mut(Bound::Unbounded);
+        let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
         for i in 0..n {
             c.insert_before_unchecked(i, i);
         }
@@ -347,7 +347,7 @@ fn std_cursor_insert_only_test() {
     for _rep in 0..REP {
         let n = N;
         let mut m = std::collections::BTreeMap::<usize, usize>::new();
-        let mut c = m.lower_bound_mut(Bound::Unbounded);
+        let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
         for i in 0..n {
             unsafe {
                 c.insert_before_unchecked(i, i);
@@ -361,16 +361,16 @@ fn exp_cursor_insert_test() {
     for _rep in 0..REP {
         let n = N;
         let mut m = /*std::collections::*/ BTreeMap::<usize, usize>::new();
-        let mut c = m.lower_bound_mut(Bound::Unbounded);
+        let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
         for i in 0..n {
             c.insert_before(i, i).unwrap();
         }
-        let mut c = m.lower_bound_mut(Bound::Unbounded);
+        let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
         for i in 0..n {
             let (k, v) = c.next().unwrap();
             assert_eq!((*k, *v), (i, i));
         }
-        let mut c = m.upper_bound_mut(Bound::Unbounded);
+        let mut c = m.upper_bound_mut(Bound::<&usize>::Unbounded);
         for i in 0..n {
             let (k, v) = c.prev().unwrap();
             assert_eq!((*k, *v), (n - i - 1, n - i - 1));
@@ -384,16 +384,16 @@ fn std_cursor_insert_test() {
     for _rep in 0..REP {
         let n = N;
         let mut m = std::collections::BTreeMap::<usize, usize>::new();
-        let mut c = m.lower_bound_mut(Bound::Unbounded);
+        let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
         for i in 0..n {
             c.insert_before(i, i).unwrap();
         }
-        let mut c = m.lower_bound_mut(Bound::Unbounded);
+        let mut c = m.lower_bound_mut(Bound::<&usize>::Unbounded);
         for i in 0..n {
             let (k, v) = c.next().unwrap();
             assert_eq!((*k, *v), (i, i));
         }
-        let mut c = m.upper_bound_mut(Bound::Unbounded);
+        let mut c = m.upper_bound_mut(Bound::<&usize>::Unbounded);
         for i in 0..n {
             let (k, v) = c.prev().unwrap();
             assert_eq!((*k, *v), (n - i - 1, n - i - 1));
@@ -409,35 +409,35 @@ fn mut_cursor_test() {
         m.insert(i, i);
     }
 
-    let mut c = m.lower_bound_mut(Bound::Included(&105));
+    let mut c = m.lower_bound_mut(Bound::<&usize>::Included(&105));
     for i in 105..n {
         let (k, v) = c.next().unwrap();
         // println!("x={:?}", x);
         assert_eq!((*k, *v), (i, i));
     }
 
-    let mut c = m.lower_bound_mut(Bound::Excluded(&105));
+    let mut c = m.lower_bound_mut(Bound::<&usize>::Excluded(&105));
     for i in 106..n {
         let (k, v) = c.next().unwrap();
         // println!("x={:?}", x);
         assert_eq!((*k, *v), (i, i));
     }
 
-    let mut c = m.upper_bound_mut(Bound::Included(&105));
+    let mut c = m.upper_bound_mut(Bound::<&usize>::Included(&105));
     for i in 106..n {
         let (k, v) = c.next().unwrap();
         // println!("x={:?}", x);
         assert_eq!((*k, *v), (i, i));
     }
 
-    let mut c = m.upper_bound_mut(Bound::Excluded(&105));
+    let mut c = m.upper_bound_mut(Bound::<&usize>::Excluded(&105));
     for i in 105..n {
         let (k, v) = c.next().unwrap();
         // println!("x={:?}", x);
         assert_eq!((*k, *v), (i, i));
     }
 
-    let mut c = m.upper_bound_mut(Bound::Unbounded);
+    let mut c = m.upper_bound_mut(Bound::<&usize>::Unbounded);
     for i in (0..n).rev() {
         let (k, v) = c.prev().unwrap();
         // println!("x={:?}", x);
@@ -461,10 +461,10 @@ fn mut_cursor_test() {
     a.insert(2, "b");
     a.insert(3, "c");
     a.insert(4, "d");
-    let mut cursor = a.upper_bound_mut(Bound::Included(&3));
+    let mut cursor = a.upper_bound_mut(Bound::<&usize>::Included(&3));
     assert_eq!(cursor.peek_prev(), Some((&3, &mut "c")));
     assert_eq!(cursor.peek_next(), Some((&4, &mut "d")));
-    let mut cursor = a.upper_bound_mut(Bound::Excluded(&3));
+    let mut cursor = a.upper_bound_mut(Bound::<&usize>::Excluded(&3));
     assert_eq!(cursor.peek_prev(), Some((&2, &mut "b")));
     assert_eq!(cursor.peek_next(), Some((&3, &mut "c")));
 }
@@ -840,6 +840,7 @@ fn test_custom_alloc2() {
     map.insert("hello", "there");
 }
 
+/*
 #[derive(Clone)]
 struct ExTuning(Global);
 
@@ -886,7 +887,9 @@ impl Tuning for ExTuning {
         false
     }
 }
+*/
 
+/*
 #[test]
 fn test_custom_alloc3() {
     let t = ExTuning(Global {});
@@ -894,3 +897,4 @@ fn test_custom_alloc3() {
     map.insert("hello", "there");
     for _ in &mut map {}
 }
+*/

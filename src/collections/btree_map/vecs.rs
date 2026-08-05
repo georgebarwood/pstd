@@ -10,7 +10,7 @@ use std::{
     ptr::NonNull,
 };
 
-use crate::collections::btree_map::{Comparable,Tuning};
+use crate::collections::btree_map::{Comparable, Tuning};
 
 /// In debug mode or feature unsafe-optim not enabled, same as assert! otherwise unsafe unreachable hint.
 #[cfg(any(debug_assertions, not(feature = "unsafe-optim")))]
