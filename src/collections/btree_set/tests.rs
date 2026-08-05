@@ -2,7 +2,7 @@ use std::cmp::Ordering;
 use std::ops::Bound::{Excluded, Included};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use super::{BTreeSet, Debug, Hash, Hasher, IntoIter, Iter, Range};
+use super::{BTreeSet, Comparable, Debug, Hash, Hasher, IntoIter, Iter, Range};
 use crate::testing::crash_test::{CrashTestDummy, Panic};
 //use crate::testing::rng::DeterministicRng;
 
@@ -21,8 +21,8 @@ fn test_iter_min_max() {
     let mut a = BTreeSet::new();
     assert_eq!(a.iter().min(), None);
     assert_eq!(a.iter().max(), None);
-    assert_eq!(a.range(..).min(), None);
-    assert_eq!(a.range(..).max(), None);
+    assert_eq!(a.range::<i32, _>(..).min(), None);
+    assert_eq!(a.range::<i32, _>(..).max(), None);
     assert_eq!(a.difference(&BTreeSet::new()).min(), None);
     assert_eq!(a.difference(&BTreeSet::new()).max(), None);
     assert_eq!(a.intersection(&a).min(), None);
@@ -35,8 +35,8 @@ fn test_iter_min_max() {
     a.insert(2);
     assert_eq!(a.iter().min(), Some(&1));
     assert_eq!(a.iter().max(), Some(&2));
-    assert_eq!(a.range(..).min(), Some(&1));
-    assert_eq!(a.range(..).max(), Some(&2));
+    assert_eq!(a.range::<i32, _>(..).min(), Some(&1));
+    assert_eq!(a.range::<i32, _>(..).max(), Some(&2));
     assert_eq!(a.difference(&BTreeSet::new()).min(), Some(&1));
     assert_eq!(a.difference(&BTreeSet::new()).max(), Some(&2));
     assert_eq!(a.intersection(&a).min(), Some(&1));
@@ -623,7 +623,7 @@ fn assert_sync() {
     }
 
     fn range<T: Sync + Ord>(v: &BTreeSet<T>) -> impl Sync + '_ {
-        v.range(..)
+        v.range::<T, _>(..)
     }
 
     fn extract_if<T: Sync + Ord>(v: &mut BTreeSet<T>) -> impl Sync + '_ {
@@ -661,8 +661,11 @@ fn assert_send() {
         v.into_iter()
     }
 
-    fn range<T: Send + Sync + Ord>(v: &BTreeSet<T>) -> impl Send + '_ {
-        v.range(..)
+    fn range<Q, T: Send + Sync + Ord>(v: &BTreeSet<T>) -> impl Send + '_
+    where
+        Q: Comparable<T> + Ord,
+    {
+        v.range::<Q, _>(..)
     }
 
     fn extract_if<T: Send + Ord>(v: &mut BTreeSet<T>) -> impl Send + '_ {
@@ -874,7 +877,7 @@ fn test_range_panic_1() {
     set.insert(5);
     set.insert(8);
 
-    let _invalid_range = set.range((Included(&8), Included(&3)));
+    let _invalid_range = set.range::<i32, _>((Included(&8), Included(&3)));
 }
 
 #[should_panic(expected = "range start and end are equal and excluded")]
@@ -885,5 +888,5 @@ fn test_range_panic_2() {
     set.insert(5);
     set.insert(8);
 
-    let _invalid_range = set.range((Excluded(&5), Excluded(&5)));
+    let _invalid_range = set.range::<i32, _>((Excluded(&5), Excluded(&5)));
 }
