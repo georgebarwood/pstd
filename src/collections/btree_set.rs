@@ -13,6 +13,8 @@ use crate::collections::btree_map as map;
 
 pub use map::{CustomTuning, DefaultTuning, Tuning, UnorderedKeyError};
 
+pub use equivalent::Comparable;
+
 mod entry;
 pub use entry::{Entry, OccupiedEntry, VacantEntry};
 
@@ -287,17 +289,13 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
     /// ```
     pub fn remove<Q>(&mut self, value: &Q) -> bool
     where
-        T: Borrow<Q> + Ord,
-        Q: ?Sized + Ord,
+        T: Ord,
+        Q: Comparable<T> + ?Sized,
     {
         self.map.remove(value).is_some()
     }
 
     /// Remove and return element from set
-    ///
-    /// The value may be any borrowed form of the set's element type,
-    /// but the ordering on the borrowed form *must* match the
-    /// ordering on the element type.
     ///
     /// # Example
     ///
@@ -310,8 +308,8 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
     /// ```
     pub fn take<Q>(&mut self, value: &Q) -> Option<T>
     where
-        T: Borrow<Q> + Ord,
-        Q: ?Sized + Ord,
+        T: Ord,
+        Q: Comparable<T> + ?Sized,
     {
         self.map.remove_entry(value).map(|(k, _)| k)
     }
@@ -343,9 +341,6 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
 
     /// Returns `true` if the set contains an element equal to the value.
     ///
-    /// The value may be any borrowed form of the set's element type,
-    /// but the ordering on the borrowed form *must* match the
-    /// ordering on the element type.
     ///
     /// # Example
     ///
@@ -358,18 +353,14 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
     /// ```
     pub fn contains<Q>(&self, value: &Q) -> bool
     where
-        T: Borrow<Q> + Ord,
-        Q: ?Sized + Ord,
+        T: Ord,
+        Q: Comparable<T> + ?Sized,
     {
         self.map.contains_key(value)
     }
 
     /// Returns a reference to the element in the set, if any, that is equal to
     /// the value.
-    ///
-    /// The value may be any borrowed form of the set's element type,
-    /// but the ordering on the borrowed form *must* match the
-    /// ordering on the element type.
     ///
     /// # Example
     ///
@@ -382,8 +373,8 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
     /// ```
     pub fn get<Q>(&self, value: &Q) -> Option<&T>
     where
-        T: Borrow<Q> + Ord,
-        Q: ?Sized + Ord,
+        T: Ord,
+        Q: Comparable<T> + ?Sized,
     {
         self.map.get_key_value(value).map(|(k, _)| k)
     }
@@ -433,7 +424,7 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
     #[inline]
     pub fn get_or_insert_with<Q, F>(&mut self, value: &Q, f: F) -> &T
     where
-        T: Borrow<Q> + Ord,
+        T: Borrow<Q> + Ord, // Not sure how to ungrade this to Comparable.
         Q: ?Sized + Ord,
         F: FnOnce(&Q) -> T,
     {
@@ -621,9 +612,10 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
     /// assert!(b.contains(&17));
     /// assert!(b.contains(&41));
     /// ```
-    pub fn split_off<Q: ?Sized + Ord>(&mut self, value: &Q) -> Self
+    pub fn split_off<Q>(&mut self, value: &Q) -> Self
     where
-        T: Borrow<Q> + Ord,
+        T: Ord,
+        Q: Comparable<T> + ?Sized,
         A: Clone,
     {
         BTreeSetA {
@@ -716,11 +708,11 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
     /// }
     /// assert_eq!(Some(&5), set.range(4..).next());
     /// ```
-    pub fn range<K, R>(&self, range: R) -> Range<'_, T>
+    pub fn range<Q, R>(&self, range: R) -> Range<'_, T>
     where
-        K: ?Sized + Ord,
-        T: Borrow<K> + Ord,
-        R: RangeBounds<K>,
+        Q: ?Sized + Ord,
+        T: Borrow<Q> + Ord,
+        R: RangeBounds<Q>,
     {
         Range {
             iter: self.map.range(range),

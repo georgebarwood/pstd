@@ -31,7 +31,6 @@
 
 use std::{
     alloc::Layout,
-    borrow::Borrow,
     cmp::Ordering,
     error::Error,
     fmt,
@@ -44,6 +43,8 @@ use std::{
 };
 
 use crate::alloc::{AllocError, Allocator, Global};
+
+pub use equivalent::{Equivalent,Comparable};
 
 /// Special purpose vectors for implementing [`BTreeMap`] : [`PairVec`] and [`ShortVec`].
 mod vecs;
@@ -193,27 +194,29 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
     }
 
     /// Get first Entry.
-    pub fn first_entry(&mut self) -> Option<OccupiedEntry<'_, K, V, A>>
+    pub fn first_entry<Q>(&mut self) -> Option<OccupiedEntry<'_, K, V, A>>
     where
         K: Ord,
+        Q: Comparable<K> + ?Sized
     {
         if self.is_empty() {
             None
         } else {
-            let cursor = self.lower_bound_mut(Bound::Unbounded);
+            let cursor = self.lower_bound_mut(Bound::<&Q>::Unbounded);
             Some(OccupiedEntry { cursor })
         }
     }
 
     /// Get last Entry.
-    pub fn last_entry(&mut self) -> Option<OccupiedEntry<'_, K, V, A>>
+    pub fn last_entry<Q>(&mut self) -> Option<OccupiedEntry<'_, K, V, A>>
     where
         K: Ord,
+        Q: Comparable<K> + ?Sized
     {
         if self.is_empty() {
             None
         } else {
-            let mut cursor = self.upper_bound_mut(Bound::Unbounded);
+            let mut cursor = self.upper_bound_mut(Bound::<&Q>::Unbounded);
             cursor.prev();
             Some(OccupiedEntry { cursor })
         }
@@ -257,8 +260,8 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
     /// Does the map have an entry for the specified key.
     pub fn contains_key<Q>(&self, key: &Q) -> bool
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         self.get(key).is_some()
     }
@@ -266,8 +269,8 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
     /// Remove key-value pair from map, returning just the value.
     pub fn remove<Q>(&mut self, key: &Q) -> Option<V>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         self.remove_entry(key).map(|(_k, v)| v)
     }
@@ -275,8 +278,8 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
     /// Remove key-value pair from map.
     pub fn remove_entry<Q>(&mut self, key: &Q) -> Option<(K, V)>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         let result = self.tree.remove(key, &self.atune)?;
         self.len -= 1;
@@ -301,9 +304,8 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
     pub fn retain<F>(&mut self, mut f: F)
     where
         F: FnMut(&K, &mut V) -> bool,
-        K: Ord,
     {
-        let mut c = self.lower_bound_mut(Bound::Unbounded);
+        let mut c = self.lower_bound_mut_unbounded();
         while let Some((k, v)) = c.next() {
             if !f(k, v) {
                 c.remove_prev();
@@ -314,8 +316,8 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
     /// Get reference to the value corresponding to the key.
     pub fn get<Q>(&self, key: &Q) -> Option<&V>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         self.tree.get(key)
     }
@@ -323,8 +325,8 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
     /// Get a mutable reference to the value corresponding to the key.
     pub fn get_mut<Q>(&mut self, key: &Q) -> Option<&mut V>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         self.tree.get_mut(key)
     }
@@ -332,8 +334,8 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
     /// Get references to the corresponding key and value.
     pub fn get_key_value<Q>(&self, key: &Q) -> Option<(&K, &V)>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         self.tree.get_key_value(key)
     }
@@ -373,13 +375,14 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
 
     /// Splits the collection into two at the given key.
     /// Returns everything after the given key, including the key.
-    pub fn split_off<Q: ?Sized + Ord>(&mut self, key: &Q) -> Self
+    pub fn split_off<Q>(&mut self, key: &Q) -> Self
     where
-        K: Borrow<Q> + Ord,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         let mut map = Self::with_tuning(self.atune.clone());
-        let mut from = self.lower_bound_mut(Bound::Included(key));
-        let mut to = map.lower_bound_mut(Bound::Unbounded);
+        let mut from = self.lower_bound_mut(Bound::<&Q>::Included(key));
+        let mut to = map.lower_bound_mut(Bound::<&Q>::Unbounded);
         while let Some((k, v)) = from.remove_next() {
             to.insert_before_unchecked(k, v);
         }
@@ -388,12 +391,13 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
 
     /// Returns iterator that visits all elements (key-value pairs) in ascending key order
     /// and uses a closure to determine if an element should be removed.
-    pub fn extract_if<F>(&mut self, pred: F) -> ExtractIf<'_, K, V, F, A>
+    pub fn extract_if<F,Q>(&mut self, pred: F) -> ExtractIf<'_, K, V, F, A>
     where
         K: Ord,
         F: FnMut(&K, &mut V) -> bool,
+        Q: Comparable<K> + ?Sized,
     {
-        let source = self.lower_bound_mut(Bound::Unbounded);
+        let source = self.lower_bound_mut(Bound::<&Q>::Unbounded);
         ExtractIf { source, pred }
     }
 
@@ -418,22 +422,22 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
     }
 
     /// Get iterator for range of references to key-value pairs.
-    pub fn range<T, R>(&self, range: R) -> Range<'_, K, V>
+    pub fn range<Q, R>(&self, range: R) -> Range<'_, K, V>
     where
-        T: Ord + ?Sized,
-        K: Borrow<T> + Ord,
-        R: RangeBounds<T>,
+        Q: Comparable<K> + Ord + ?Sized,
+        K: Ord,
+        R: RangeBounds<Q>,
     {
         check_range(&range);
         self.tree.range(&range)
     }
 
     /// Get iterator for range of mutable references to key-value pairs.
-    pub fn range_mut<T, R>(&mut self, range: R) -> RangeMut<'_, K, V>
+    pub fn range_mut<Q, R>(&mut self, range: R) -> RangeMut<'_, K, V>
     where
-        T: Ord + ?Sized,
-        K: Borrow<T> + Ord,
-        R: RangeBounds<T>,
+        Q: Comparable<K> + Ord + ?Sized,
+        K: Ord,
+        R: RangeBounds<Q>,
     {
         check_range(&range);
         self.tree.range_mut(&range)
@@ -473,8 +477,8 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
     #[must_use]
     pub fn lower_bound<Q>(&self, bound: Bound<&Q>) -> Cursor<'_, K, V, A>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         Cursor::lower_bound(self, bound)
     }
@@ -483,8 +487,8 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
     #[must_use]
     pub fn upper_bound<Q>(&self, bound: Bound<&Q>) -> Cursor<'_, K, V, A>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         Cursor::upper_bound(self, bound)
     }
@@ -492,17 +496,22 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
     /// Get a cursor positioned just after bound that permits map mutation.
     pub fn lower_bound_mut<Q>(&mut self, bound: Bound<&Q>) -> CursorMut<'_, K, V, A>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         CursorMut::lower_bound(self, bound)
+    }
+
+    fn lower_bound_mut_unbounded(&mut self) -> CursorMut<'_, K, V, A>
+    {
+        CursorMut::lower_unbounded(self)
     }
 
     /// Get a cursor positioned just before bound that permits map mutation.
     pub fn upper_bound_mut<Q>(&mut self, bound: Bound<&Q>) -> CursorMut<'_, K, V, A>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         CursorMut::upper_bound(self, bound)
     }
@@ -598,8 +607,8 @@ impl<'a, K: Ord + Copy, V: Copy, A: Tuning> Extend<(&'a K, &'a V)> for BTreeMapA
 }
 impl<K, Q, V, A: Tuning> std::ops::Index<&Q> for BTreeMapA<K, V, A>
 where
-    K: Borrow<Q> + Ord,
-    Q: Ord + ?Sized,
+    K: Ord,
+    Q: Comparable<K> + ?Sized,
 {
     type Output = V;
 
@@ -669,7 +678,7 @@ where
         let mut map = BTreeMapA::<K, V, A>::new();
         let save = map.tuning_mut().set_seq(true);
         {
-            let mut c = map.lower_bound_mut(Bound::Unbounded);
+            let mut c = map.lower_bound_mut_unbounded();
             loop {
                 if let Some((k, v)) = access.next_entry()? {
                     if let Some((pk, _)) = c.peek_prev()
@@ -837,10 +846,10 @@ struct InsertCtx<'a, K, V, A: Tuning> {
 }
 
 /// Checks range start is less than range end ( can be equal in some cases ).
-fn check_range<T, R>(range: &R)
+fn check_range<Q, R>(range: &R)
 where
-    T: Ord + ?Sized,
-    R: RangeBounds<T>,
+    Q: Ord + ?Sized,
+    R: RangeBounds<Q>,
 {
     use Bound::{Excluded, Included};
     match (range.start_bound(), range.end_bound()) {
@@ -926,8 +935,8 @@ impl<K, V> Tree<K, V> {
 
     fn remove<Q, A: Tuning>(&mut self, key: &Q, atune: &A) -> Option<(K, V)>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         match self {
             Tree::L(leaf) => leaf.remove(key, atune),
@@ -937,8 +946,8 @@ impl<K, V> Tree<K, V> {
 
     fn get_key_value<Q>(&self, key: &Q) -> Option<(&K, &V)>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         let mut s = self;
         loop {
@@ -954,8 +963,8 @@ impl<K, V> Tree<K, V> {
 
     fn get<Q>(&self, key: &Q) -> Option<&V>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         let mut s = self;
         loop {
@@ -971,8 +980,8 @@ impl<K, V> Tree<K, V> {
 
     fn get_mut<Q>(&mut self, key: &Q) -> Option<&mut V>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         let mut s = self;
         loop {
@@ -1013,22 +1022,22 @@ impl<K, V> Tree<K, V> {
         x
     }
 
-    fn range_mut<T, R>(&mut self, range: &R) -> RangeMut<'_, K, V>
+    fn range_mut<Q, R>(&mut self, range: &R) -> RangeMut<'_, K, V>
     where
-        T: Ord + ?Sized,
-        K: Borrow<T> + Ord,
-        R: RangeBounds<T>,
+        Q: Comparable<K> + ?Sized,
+        K: Ord,
+        R: RangeBounds<Q>,
     {
         let mut x = RangeMut::new();
         x.push_range(self, range);
         x
     }
 
-    fn range<T, R>(&self, range: &R) -> Range<'_, K, V>
+    fn range<Q, R>(&self, range: &R) -> Range<'_, K, V>
     where
-        T: Ord + ?Sized,
-        K: Borrow<T> + Ord,
-        R: RangeBounds<T>,
+        Q: Comparable<K> + ?Sized,
+        K: Ord,
+        R: RangeBounds<Q>,
     {
         let mut x = Range::new();
         x.push_range(self, range);
@@ -1062,8 +1071,8 @@ impl<K, V> Leaf<K, V> {
     #[inline]
     fn look<Q>(&self, key: &Q) -> Result<usize, usize>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         self.0.search(key)
     }
@@ -1108,8 +1117,8 @@ impl<K, V> Leaf<K, V> {
 
     fn remove<Q, A: Tuning>(&mut self, key: &Q, atune: &A) -> Option<(K, V)>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         let ix = self.look(key).ok()?;
         let result = self.0.remove(ix);
@@ -1122,8 +1131,8 @@ impl<K, V> Leaf<K, V> {
     #[inline]
     fn get_key_value<Q>(&self, key: &Q) -> Option<(&K, &V)>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         Some(self.0.ix(self.look(key).ok()?))
     }
@@ -1131,8 +1140,8 @@ impl<K, V> Leaf<K, V> {
     #[inline]
     fn get<Q>(&self, key: &Q) -> Option<&V>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         Some(self.0.ixv(self.look(key).ok()?))
     }
@@ -1140,8 +1149,8 @@ impl<K, V> Leaf<K, V> {
     #[inline]
     fn get_mut<Q>(&mut self, key: &Q) -> Option<&mut V>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         Some(self.0.ixmv(self.look(key).ok()?))
     }
@@ -1322,8 +1331,8 @@ impl<K, V> NonLeafInner<K, V> {
 
     fn remove<Q, A: Tuning>(&mut self, key: &Q, atune: &A) -> Option<(K, V)>
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         match self.v.search(key) {
             Ok(i) => Some(self.remove_at(i, atune).0),
@@ -1713,11 +1722,11 @@ impl<'a, K, V> RangeMut<'a, K, V> {
             }
         }
     }
-    fn push_range<T, R>(&mut self, tree: &'a mut Tree<K, V>, range: &R)
+    fn push_range<Q, R>(&mut self, tree: &'a mut Tree<K, V>, range: &R)
     where
-        T: Ord + ?Sized,
-        K: Borrow<T> + Ord,
-        R: RangeBounds<T>,
+        Q: Comparable<K> + ?Sized,
+        K: Ord,
+        R: RangeBounds<Q>,
     {
         match tree {
             Tree::L(leaf) => {
@@ -1741,10 +1750,10 @@ impl<'a, K, V> RangeMut<'a, K, V> {
             }
         }
     }
-    fn push_bound<T>(&mut self, tree: &'a mut Tree<K, V>, lb: Bound<&T>)
+    fn push_bound<Q>(&mut self, tree: &'a mut Tree<K, V>, lb: Bound<&Q>)
     where
-        T: Ord + ?Sized,
-        K: Borrow<T> + Ord,
+        Q: Comparable<K> + ?Sized,
+        K: Ord,
     {
         match tree {
             Tree::L(leaf) => {
@@ -1762,10 +1771,10 @@ impl<'a, K, V> RangeMut<'a, K, V> {
             }
         }
     }
-    fn push_bound_back<T>(&mut self, tree: &'a mut Tree<K, V>, ub: Bound<&T>)
+    fn push_bound_back<Q>(&mut self, tree: &'a mut Tree<K, V>, ub: Bound<&Q>)
     where
-        T: Ord + ?Sized,
-        K: Borrow<T> + Ord,
+        Q: Comparable<K> + ?Sized,
+        K: Ord,
     {
         match tree {
             Tree::L(leaf) => {
@@ -2194,11 +2203,11 @@ impl<'a, K, V> Range<'a, K, V> {
             }
         }
     }
-    fn push_range<T, R>(&mut self, tree: &'a Tree<K, V>, range: &R)
+    fn push_range<Q, R>(&mut self, tree: &'a Tree<K, V>, range: &R)
     where
-        T: Ord + ?Sized,
-        K: Borrow<T> + Ord,
-        R: RangeBounds<T>,
+        Q: Comparable<K> + ?Sized,
+        K: Ord,
+        R: RangeBounds<Q>,
     {
         match tree {
             Tree::L(leaf) => {
@@ -2222,10 +2231,10 @@ impl<'a, K, V> Range<'a, K, V> {
             }
         }
     }
-    fn push_bound<T>(&mut self, tree: &'a Tree<K, V>, lb: Bound<&T>)
+    fn push_bound<Q>(&mut self, tree: &'a Tree<K, V>, lb: Bound<&Q>)
     where
-        T: Ord + ?Sized,
-        K: Borrow<T> + Ord,
+        Q: Comparable<K> + ?Sized,
+        K: Ord,
     {
         match tree {
             Tree::L(leaf) => {
@@ -2243,10 +2252,10 @@ impl<'a, K, V> Range<'a, K, V> {
             }
         }
     }
-    fn push_bound_back<T>(&mut self, tree: &'a Tree<K, V>, ub: Bound<&T>)
+    fn push_bound_back<Q>(&mut self, tree: &'a Tree<K, V>, ub: Bound<&Q>)
     where
-        T: Ord + ?Sized,
-        K: Borrow<T> + Ord,
+        Q: Comparable<K>+ ?Sized,
+        K: Ord,
     {
         match tree {
             Tree::L(leaf) => {
@@ -2590,16 +2599,21 @@ pub struct CursorMut<'a, K, V, A: Tuning = DefaultTuning>(CursorMutKey<'a, K, V,
 impl<'a, K, V, A: Tuning> CursorMut<'a, K, V, A> {
     fn lower_bound<Q>(map: &'a mut BTreeMapA<K, V, A>, bound: Bound<&Q>) -> Self
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized
     {
         Self(CursorMutKey::lower(map, bound))
     }
 
+    fn lower_unbounded(map: &'a mut BTreeMapA<K, V, A>) -> Self
+    {
+        Self(CursorMutKey::lower_unbounded(map))
+    }
+
     fn upper_bound<Q>(map: &'a mut BTreeMapA<K, V, A>, bound: Bound<&Q>) -> Self
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized
     {
         Self(CursorMutKey::upper(map, bound))
     }
@@ -2717,8 +2731,8 @@ unsafe impl<'a, K: Sync, V: Sync, A: Tuning + Sync> Sync for CursorMutKey<'a, K,
 impl<'a, K, V, A: Tuning> CursorMutKey<'a, K, V, A> {
     fn lower<Q>(map: &mut BTreeMapA<K, V, A>, bound: Bound<&Q>) -> Self
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         let mut stack = StkVec::new();
         let mut tree = &mut map.tree;
@@ -2743,10 +2757,35 @@ impl<'a, K, V, A: Tuning> CursorMutKey<'a, K, V, A> {
         }
     }
 
+    fn lower_unbounded(map: &mut BTreeMapA<K, V, A>) -> Self
+    {
+        let mut stack = StkVec::new();
+        let mut tree = &mut map.tree;
+        loop {
+            match tree {
+                Tree::L(leaf) => {
+                    let index = 0;
+                    return Self {
+                        index,
+                        leaf,
+                        stack,
+                        map,
+                        _pd: PhantomData,
+                    };
+                }
+                Tree::NL(nl) => {
+                    let ix = 0;
+                    stack.push((nl, ix));
+                    tree = nl.c.ixm(ix);
+                }
+            }
+        }
+    }
+
     fn upper<Q>(map: &mut BTreeMapA<K, V, A>, bound: Bound<&Q>) -> Self
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         let mut stack = StkVec::new();
         let mut tree = &mut map.tree;
@@ -3151,8 +3190,8 @@ unsafe impl<'a, K: Sync, V: Sync, A: Tuning + Sync> Sync for Cursor<'a, K, V, A>
 impl<'a, K, V, A: Tuning> Cursor<'a, K, V, A> {
     fn lower_bound<Q>(bt: &'a BTreeMapA<K, V, A>, bound: Bound<&Q>) -> Self
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         let mut stack = StkVec::new();
         let mut tree = &bt.tree;
@@ -3178,8 +3217,8 @@ impl<'a, K, V, A: Tuning> Cursor<'a, K, V, A> {
 
     fn upper_bound<Q>(bt: &'a BTreeMapA<K, V, A>, bound: Bound<&Q>) -> Self
     where
-        K: Borrow<Q> + Ord,
-        Q: Ord + ?Sized,
+        K: Ord,
+        Q: Comparable<K> + ?Sized,
     {
         let mut stack = StkVec::new();
         let mut tree = &bt.tree;
@@ -3394,3 +3433,6 @@ mod mytests;
 
 #[cfg(all(test, feature = "stdtests"))]
 mod stdtests;
+
+#[cfg(test)]
+mod extratests;
