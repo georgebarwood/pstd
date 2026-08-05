@@ -44,7 +44,7 @@ use std::{
 
 use crate::alloc::{AllocError, Allocator, Global};
 
-pub use equivalent::{Equivalent,Comparable};
+pub use equivalent::{Comparable, Equivalent};
 
 /// Special purpose vectors for implementing [`BTreeMap`] : [`PairVec`] and [`ShortVec`].
 mod vecs;
@@ -194,29 +194,27 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
     }
 
     /// Get first Entry.
-    pub fn first_entry<Q>(&mut self) -> Option<OccupiedEntry<'_, K, V, A>>
+    pub fn first_entry(&mut self) -> Option<OccupiedEntry<'_, K, V, A>>
     where
         K: Ord,
-        Q: Comparable<K> + ?Sized
     {
         if self.is_empty() {
             None
         } else {
-            let cursor = self.lower_bound_mut(Bound::<&Q>::Unbounded);
+            let cursor = self.lower_bound_mut(Bound::<&K>::Unbounded);
             Some(OccupiedEntry { cursor })
         }
     }
 
     /// Get last Entry.
-    pub fn last_entry<Q>(&mut self) -> Option<OccupiedEntry<'_, K, V, A>>
+    pub fn last_entry(&mut self) -> Option<OccupiedEntry<'_, K, V, A>>
     where
         K: Ord,
-        Q: Comparable<K> + ?Sized
     {
         if self.is_empty() {
             None
         } else {
-            let mut cursor = self.upper_bound_mut(Bound::<&Q>::Unbounded);
+            let mut cursor = self.upper_bound_mut(Bound::<&K>::Unbounded);
             cursor.prev();
             Some(OccupiedEntry { cursor })
         }
@@ -391,13 +389,12 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
 
     /// Returns iterator that visits all elements (key-value pairs) in ascending key order
     /// and uses a closure to determine if an element should be removed.
-    pub fn extract_if<F,Q>(&mut self, pred: F) -> ExtractIf<'_, K, V, F, A>
+    pub fn extract_if<F>(&mut self, pred: F) -> ExtractIf<'_, K, V, F, A>
     where
         K: Ord,
         F: FnMut(&K, &mut V) -> bool,
-        Q: Comparable<K> + ?Sized,
     {
-        let source = self.lower_bound_mut(Bound::<&Q>::Unbounded);
+        let source = self.lower_bound_mut(Bound::<&K>::Unbounded);
         ExtractIf { source, pred }
     }
 
@@ -422,7 +419,7 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
     }
 
     /// Get iterator for range of references to key-value pairs.
-    pub fn range<Q, R>(&self, range: R) -> Range<'_, K, V>
+    pub fn range<'a, Q, R>(&'a self, range: R) -> Range<'a, K, V>
     where
         Q: Comparable<K> + Ord + ?Sized,
         K: Ord,
@@ -502,8 +499,7 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
         CursorMut::lower_bound(self, bound)
     }
 
-    fn lower_bound_mut_unbounded(&mut self) -> CursorMut<'_, K, V, A>
-    {
+    fn lower_bound_mut_unbounded(&mut self) -> CursorMut<'_, K, V, A> {
         CursorMut::lower_unbounded(self)
     }
 
@@ -2254,7 +2250,7 @@ impl<'a, K, V> Range<'a, K, V> {
     }
     fn push_bound_back<Q>(&mut self, tree: &'a Tree<K, V>, ub: Bound<&Q>)
     where
-        Q: Comparable<K>+ ?Sized,
+        Q: Comparable<K> + ?Sized,
         K: Ord,
     {
         match tree {
@@ -2600,20 +2596,19 @@ impl<'a, K, V, A: Tuning> CursorMut<'a, K, V, A> {
     fn lower_bound<Q>(map: &'a mut BTreeMapA<K, V, A>, bound: Bound<&Q>) -> Self
     where
         K: Ord,
-        Q: Comparable<K> + ?Sized
+        Q: Comparable<K> + ?Sized,
     {
         Self(CursorMutKey::lower(map, bound))
     }
 
-    fn lower_unbounded(map: &'a mut BTreeMapA<K, V, A>) -> Self
-    {
+    fn lower_unbounded(map: &'a mut BTreeMapA<K, V, A>) -> Self {
         Self(CursorMutKey::lower_unbounded(map))
     }
 
     fn upper_bound<Q>(map: &'a mut BTreeMapA<K, V, A>, bound: Bound<&Q>) -> Self
     where
         K: Ord,
-        Q: Comparable<K> + ?Sized
+        Q: Comparable<K> + ?Sized,
     {
         Self(CursorMutKey::upper(map, bound))
     }
@@ -2757,8 +2752,7 @@ impl<'a, K, V, A: Tuning> CursorMutKey<'a, K, V, A> {
         }
     }
 
-    fn lower_unbounded(map: &mut BTreeMapA<K, V, A>) -> Self
-    {
+    fn lower_unbounded(map: &mut BTreeMapA<K, V, A>) -> Self {
         let mut stack = StkVec::new();
         let mut tree = &mut map.tree;
         loop {

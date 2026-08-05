@@ -703,15 +703,15 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
     /// set.insert(3);
     /// set.insert(5);
     /// set.insert(8);
-    /// for &elem in set.range((Included(&4), Included(&8))) {
+    /// for &elem in set.range::<i32,_>((Included(&4), Included(&8))) {
     ///     println!("{elem}");
     /// }
     /// assert_eq!(Some(&5), set.range(4..).next());
     /// ```
     pub fn range<Q, R>(&self, range: R) -> Range<'_, T>
     where
-        Q: ?Sized + Ord,
-        T: Borrow<Q> + Ord,
+        Q: Comparable<T> + ?Sized + Ord,
+        T: Ord,
         R: RangeBounds<Q>,
     {
         Range {
