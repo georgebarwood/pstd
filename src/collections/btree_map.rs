@@ -302,8 +302,9 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
     pub fn retain<F>(&mut self, mut f: F)
     where
         F: FnMut(&K, &mut V) -> bool,
+        K: Ord,
     {
-        let mut c = self.lower_bound_mut_unbounded();
+        let mut c = self.lower_bound_mut(Bound::<&K>::Unbounded);
         while let Some((k, v)) = c.next() {
             if !f(k, v) {
                 c.remove_prev();
@@ -499,10 +500,6 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
         CursorMut::lower_bound(self, bound)
     }
 
-    fn lower_bound_mut_unbounded(&mut self) -> CursorMut<'_, K, V, A> {
-        CursorMut::lower_unbounded(self)
-    }
-
     /// Get a cursor positioned just before bound that permits map mutation.
     pub fn upper_bound_mut<Q>(&mut self, bound: Bound<&Q>) -> CursorMut<'_, K, V, A>
     where
@@ -674,7 +671,7 @@ where
         let mut map = BTreeMapA::<K, V, A>::new();
         let save = map.tuning_mut().set_seq(true);
         {
-            let mut c = map.lower_bound_mut_unbounded();
+            let mut c = map.lower_bound_mut(Bound::<&K>::Unbounded);
             loop {
                 if let Some((k, v)) = access.next_entry()? {
                     if let Some((pk, _)) = c.peek_prev()
@@ -2601,10 +2598,6 @@ impl<'a, K, V, A: Tuning> CursorMut<'a, K, V, A> {
         Self(CursorMutKey::lower(map, bound))
     }
 
-    fn lower_unbounded(map: &'a mut BTreeMapA<K, V, A>) -> Self {
-        Self(CursorMutKey::lower_unbounded(map))
-    }
-
     fn upper_bound<Q>(map: &'a mut BTreeMapA<K, V, A>, bound: Bound<&Q>) -> Self
     where
         K: Ord,
@@ -2745,30 +2738,6 @@ impl<'a, K, V, A: Tuning> CursorMutKey<'a, K, V, A> {
                 }
                 Tree::NL(nl) => {
                     let ix = nl.v.get_lower(bound);
-                    stack.push((nl, ix));
-                    tree = nl.c.ixm(ix);
-                }
-            }
-        }
-    }
-
-    fn lower_unbounded(map: &mut BTreeMapA<K, V, A>) -> Self {
-        let mut stack = StkVec::new();
-        let mut tree = &mut map.tree;
-        loop {
-            match tree {
-                Tree::L(leaf) => {
-                    let index = 0;
-                    return Self {
-                        index,
-                        leaf,
-                        stack,
-                        map,
-                        _pd: PhantomData,
-                    };
-                }
-                Tree::NL(nl) => {
-                    let ix = 0;
                     stack.push((nl, ix));
                     tree = nl.c.ixm(ix);
                 }

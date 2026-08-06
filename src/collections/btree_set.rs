@@ -1,7 +1,6 @@
 //! [`BTreeSet`] similar to [`std::collections::BTreeSet`].
 
 use crate::alloc::{Allocator, Global};
-use std::borrow::Borrow;
 use std::cmp::{Ordering, max, min};
 use std::fmt::{self, Debug};
 use std::hash::{Hash, Hasher};
@@ -424,8 +423,8 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
     #[inline]
     pub fn get_or_insert_with<Q, F>(&mut self, value: &Q, f: F) -> &T
     where
-        T: Borrow<Q> + Ord, // Not sure how to ungrade this to Comparable.
-        Q: ?Sized + Ord,
+        T: Ord,
+        Q: Comparable<T> + ?Sized + Ord,
         F: FnOnce(&Q) -> T,
     {
         // Simple method
@@ -433,7 +432,7 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
         // self.get_or_insert(nv)
         let mut cursor = self.lower_bound_mut(Bound::Included(value));
         if let Some(vr) = cursor.peek_next()
-            && vr.borrow() == value
+            && value.compare(vr) == Ordering::Equal
         {
         } else {
             let v = f(value);
@@ -579,7 +578,7 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
         T: Ord,
         F: FnMut(&T) -> bool,
     {
-        let source = self.lower_bound_mut(Bound::Unbounded);
+        let source = self.lower_bound_mut(Bound::<&T>::Unbounded);
         ExtractIf { source, pred }
     }
 
@@ -1055,14 +1054,14 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
     /// assert_eq!(cursor.peek_prev(), Some(&2));
     /// assert_eq!(cursor.peek_next(), Some(&3));
     ///
-    /// let cursor = set.lower_bound(Bound::Unbounded);
+    /// let cursor = set.lower_bound(Bound::<&i32>::Unbounded);
     /// assert_eq!(cursor.peek_prev(), None);
     /// assert_eq!(cursor.peek_next(), Some(&1));
     /// ```
     pub fn lower_bound<Q>(&self, bound: Bound<&Q>) -> Cursor<'_, T, A>
     where
-        T: Borrow<Q> + Ord,
-        Q: ?Sized + Ord,
+        T: Ord,
+        Q: Comparable<T> + ?Sized + Ord,
     {
         Cursor {
             inner: self.map.lower_bound(bound),
@@ -1097,14 +1096,14 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
     /// assert_eq!(cursor.peek_prev(), Some(&2));
     /// assert_eq!(cursor.peek_next(), Some(&3));
     ///
-    /// let cursor = set.upper_bound(Bound::Unbounded);
+    /// let cursor = set.upper_bound(Bound::<&i32>::Unbounded);
     /// assert_eq!(cursor.peek_prev(), Some(&4));
     /// assert_eq!(cursor.peek_next(), None);
     /// ```
     pub fn upper_bound<Q>(&self, bound: Bound<&Q>) -> Cursor<'_, T, A>
     where
-        T: Borrow<Q> + Ord,
-        Q: ?Sized + Ord,
+        T: Ord,
+        Q: Comparable<T> + ?Sized + Ord,
     {
         Cursor {
             inner: self.map.upper_bound(bound),
@@ -1139,14 +1138,14 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
     /// assert_eq!(cursor.peek_prev(), Some(&2));
     /// assert_eq!(cursor.peek_next(), Some(&3));
     ///
-    /// let mut cursor = set.lower_bound_mut(Bound::Unbounded);
+    /// let mut cursor = set.lower_bound_mut(Bound::<&i32>::Unbounded);
     /// assert_eq!(cursor.peek_prev(), None);
     /// assert_eq!(cursor.peek_next(), Some(&1));
     /// ```
     pub fn lower_bound_mut<Q>(&mut self, bound: Bound<&Q>) -> CursorMut<'_, T, A>
     where
-        T: Borrow<Q> + Ord,
-        Q: ?Sized + Ord,
+        T: Ord,
+        Q: Comparable<T> + ?Sized + Ord,
     {
         CursorMut {
             inner: self.map.lower_bound_mut(bound),
@@ -1182,14 +1181,14 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
     /// assert_eq!(cursor.peek_prev(), Some(&2));
     /// assert_eq!(cursor.peek_next(), Some(&3));
     ///
-    /// let mut cursor = set.upper_bound_mut(Bound::Unbounded);
+    /// let mut cursor = set.upper_bound_mut(Bound::<&i32>::Unbounded);
     /// assert_eq!(cursor.peek_prev(), Some(&4));
     /// assert_eq!(cursor.peek_next(), None);
     /// ```
     pub fn upper_bound_mut<Q>(&mut self, bound: Bound<&Q>) -> CursorMut<'_, T, A>
     where
-        T: Borrow<Q> + Ord,
-        Q: ?Sized + Ord,
+        T: Ord,
+        Q: Comparable<T> + ?Sized + Ord,
     {
         CursorMut {
             inner: self.map.upper_bound_mut(bound),
@@ -1204,7 +1203,7 @@ impl<T, A: Tuning> BTreeSetA<T, A> {
         let mut set = BTreeSetA::with_tuning(tuning);
         let save = set.map.tuning_mut().set_seq(true);
         {
-            let mut cursor = set.lower_bound_mut(Bound::Unbounded);
+            let mut cursor = set.lower_bound_mut(Bound::<&T>::Unbounded);
             for e in iter {
                 cursor.insert_before_unchecked(e)
             }
@@ -2406,7 +2405,7 @@ where
         let mut s = BTreeSetA::<T, A>::new();
         let save = s.tuning_mut().set_seq(true);
         {
-            let mut c = s.lower_bound_mut(Bound::Unbounded);
+            let mut c = s.lower_bound_mut(Bound::<&T>::Unbounded);
             loop {
                 if let Some(t) = access.next_element()? {
                     if let Some(pt) = c.peek_prev()
