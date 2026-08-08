@@ -755,6 +755,7 @@ struct PairVecDropper<'a, K, V, A: Tuning> {
     alloc: &'a A,
 }
 
+#[cfg(panic = "unwind")]
 impl<'a, K, V, A: Tuning> Drop for PairVecDropper<'a, K, V, A> {
     fn drop(&mut self) {
         self.v.dealloc(self.alloc);
