@@ -1187,12 +1187,15 @@ struct TreeVecDropper<'a, K, V, A: Tuning> {
     c: ShortVec<Tree<K, V>>,
     alloc: &'a A,
 }
+#[cfg(panic = "unwind")]
 impl<'a, K, V, A: Tuning> Drop for TreeVecDropper<'a, K, V, A> {
-    fn drop(&mut self) {
-        while let Some(mut t) = self.c.pop() {
-            t.dealloc(self.alloc);
+    fn drop(&mut self) { 
+        {
+            while let Some(mut t) = self.c.pop() {
+                t.dealloc(self.alloc);
+            }
+            self.c.set_alloc(0, self.alloc);
         }
-        self.c.set_alloc(0, self.alloc);
     }
 }
 
