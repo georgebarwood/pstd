@@ -1342,7 +1342,8 @@ impl<K, V> NonLeafInner<K, V> {
         } else if self.v.is_empty() {
             None
         } else {
-            self.c.remove(0);
+            let mut child = self.c.remove(0);
+            child.dealloc(atune);
             let result = Some(self.v.remove(0));
             if let Some(na) = atune.space_action(self.v.state()) {
                 self.v.set_alloc(na, atune);
@@ -1359,7 +1360,8 @@ impl<K, V> NonLeafInner<K, V> {
         } else if self.v.is_empty() {
             None
         } else {
-            self.c.pop();
+            let mut child = self.c.pop().expect("non-leaf must have a child");
+            child.dealloc(atune);
             let result = self.v.pop();
             if let Some(na) = atune.space_action(self.v.state()) {
                 self.v.set_alloc(na, atune);
