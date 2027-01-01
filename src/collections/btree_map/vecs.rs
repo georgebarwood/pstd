@@ -68,6 +68,10 @@ impl<T> ShortVec<T> {
         self.alloc as usize
     }
 
+    pub(super) fn buffer_bytes(&self) -> usize {
+        self.alloc() * mem::size_of::<T>()
+    }
+
     /// Set the allocation. This must be at least the current length.
     pub fn set_alloc<A: Tuning>(&mut self, na: usize, alloc: &A) {
         safe_assert!(na >= self.len());
@@ -341,6 +345,12 @@ impl<K, V> PairVec<K, V> {
     /// Get the current allocation.
     pub fn alloc(&self) -> usize {
         self.alloc as usize
+    }
+
+    pub(super) fn buffer_bytes(&self) -> usize {
+        // SAFETY: The stored capacity has a valid layout from set_alloc.
+        // Zero capacity and pairs of zero-sized types also have valid empty layouts.
+        unsafe { Self::layout(self.alloc()).0.size() }
     }
 
     /// Get the vec length and allocation.

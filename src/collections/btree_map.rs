@@ -169,6 +169,19 @@ impl<K, V, A: Tuning> BTreeMapA<K, V, A> {
         self.len
     }
 
+    /// Returns the bytes requested from the map's allocator for its current
+    /// key, value and child buffers, including spare capacity and alignment padding.
+    ///
+    /// This excludes the map itself, separately boxed internal nodes, allocator
+    /// overhead and any allocations owned by the keys or values.
+    ///
+    /// Takes time proportional to the number of tree nodes. It does not visit
+    /// individual entries or allocate memory.
+    #[must_use]
+    pub fn buffer_bytes(&self) -> usize {
+        self.tree.buffer_bytes()
+    }
+
     /// Is the map empty?
     #[must_use]
     pub const fn is_empty(&self) -> bool {
@@ -872,6 +885,17 @@ impl<K, V> Default for Tree<K, V> {
 impl<K, V> Tree<K, V> {
     const fn new() -> Self {
         Tree::L(Leaf::new())
+    }
+
+    fn buffer_bytes(&self) -> usize {
+        match self {
+            Tree::L(leaf) => leaf.0.buffer_bytes(),
+            Tree::NL(node) => {
+                node.v.buffer_bytes()
+                    + node.c.buffer_bytes()
+                    + node.c.iter().map(Self::buffer_bytes).sum::<usize>()
+            }
+        }
     }
 
     fn aclone<A: Tuning>(&self, a: &A) -> Self
